@@ -1,4 +1,11 @@
-**MicroChat (Current, 26 November 2026)**:
+**MicroChat (Current, 30 November 2026)**:
+- Removed obvious comments.
+- Rewritten some comments.
+- Added check for handle presence of fonts in CleanupGdi.
+- Improved crash handler safety.
+- Added microchat_dbg.exe to gitignore (so debug build will not be pushed to public).
+
+**MicroChat (26 November 2026)**:
 - Updated readme and documentation.
 
 **MicroChat (22 November 2026)**:
