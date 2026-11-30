@@ -7,7 +7,6 @@
 // Target platform
 #define _WIN32_WINNT 0x0500
 
-// Includes
 #include <winsock2.h>
 #include <windows.h>
 #include <stdbool.h>
@@ -16,7 +15,6 @@
 #include <wchar.h>
 #include <time.h>
 
-// Defines
 #define ID_EDIT 101
 #define ID_SEND 102
 #define ID_MSG_DISPLAY 103
@@ -30,7 +28,6 @@
 #define DEFAULT_WIN_HEIGHT 320
 #define WM_APP_ADDMSG (WM_APP + 1)
 
-// Global variables
 extern bool is_server;
 extern volatile LONG is_running;
 extern SOCKET client_socket;
@@ -46,8 +43,6 @@ extern HWND hWndGlobal;
 extern WNDPROC oldEditProc;
 extern HFONT hFont;
 extern HFONT hFontBold;
-
-// Prototypes
 
 // main.c
 LONG WINAPI CrashHandler(EXCEPTION_POINTERS* ExceptionInfo);

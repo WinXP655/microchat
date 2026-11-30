@@ -4,6 +4,7 @@
 #include "microchat.h"
 #include <stdio.h>
 
+	// Collect basic system information for debugging.
 void ShowDebugInfo(HWND hWnd) {
 	(void)hWnd;
 #ifdef _DEBUG
@@ -53,19 +54,17 @@ done:
 
 void TriggerCrash(void) {
 #ifdef _DEBUG
-	// Access violation on purpose
 	*(volatile int*)0 = 0;
 #endif
 }
 
 void ShowGdiCount(void) {
 #ifdef _DEBUG
-    // Get GDI objects count
-    DWORD gdiCount = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
-    DWORD userCount = GetGuiResources(GetCurrentProcess(), GR_USEROBJECTS);
-    
-    wchar_t buf[64];
-    swprintf(buf, sizeof(buf) / sizeof(wchar_t), L"GDI Objects: %lu\nUser Objects: %lu", gdiCount, userCount);
-    MessageBoxW(NULL, buf, L"MicroChat Debug - GDI Stats", MB_OK);
+	DWORD gdiCount = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
+	DWORD userCount = GetGuiResources(GetCurrentProcess(), GR_USEROBJECTS);
+
+	wchar_t buf[64];
+	swprintf(buf, sizeof(buf) / sizeof(wchar_t), L"GDI Objects: %lu\nUser Objects: %lu", gdiCount, userCount);
+	MessageBoxW(NULL, buf, L"MicroChat Debug - GDI Stats", MB_OK);
 #endif
 }

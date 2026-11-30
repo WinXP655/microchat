@@ -15,7 +15,7 @@ void ShowMainWindow(HINSTANCE hInstance, int nCmdShow) {
 	wc.lpfnWndProc = WndProc;
 	wc.hInstance = hInstance;
 	wc.lpszClassName = L"MicroChatWndClass";
-	wc.hIcon = LoadIconW(NULL, IDI_APPLICATION); // Generic application icon from user32.dll, ID 100
+	wc.hIcon = LoadIconW(NULL, IDI_APPLICATION); // Generic application icon
 	wc.hbrBackground = (HBRUSH)(COLOR_WINDOW+1);
 	RegisterClassW(&wc);
 
@@ -47,15 +47,8 @@ void CreateAppFonts(HWND hWnd) {
 	int dpi = GetDeviceCaps(hdc, LOGPIXELSY);
 	ReleaseDC(hWnd, hdc);
 
-	// MS Shell Dlg is a font alias that resolves to the system default font:
-	//   Western - Microsoft Sans Serif.
-	//   Japanese - MS UI Gothic.
-	//   Korean - Gulim.
-	//   Chinese - SimSun.
-	//
-	// Font size: -12 is not 12pt - it is 9pt (minus sign means "height in device units").
-	// In practice, this often renders as 8pt Microsoft Sans Serif on standard DPI.
-	// To force a specific font size, use a positive font size.
+	// Use MS Shell Dlg to let Windows select a sustainable system font.
+	// A negative lfHeight specifies the character height rather than the font cell height.
 	LOGFONTW lf = {0};
 	lf.lfHeight = -MulDiv(8, dpi, 72);
 	lf.lfWeight = FW_NORMAL;
@@ -64,10 +57,10 @@ void CreateAppFonts(HWND hWnd) {
 	lf.lfPitchAndFamily = DEFAULT_PITCH | FF_DONTCARE;
 	wcscpy(lf.lfFaceName, L"MS Shell Dlg");
 
-	// Regular font
+	// Regular
 	hFont = CreateFontIndirectW(&lf);
 
-	// Bold font
+	// Bold
 	lf.lfWeight = FW_BOLD;
 	hFontBold = CreateFontIndirectW(&lf);
 }
@@ -99,7 +92,7 @@ void CreateAppControls(HWND hWnd) {
 	SendMessageW(hEdit, WM_SETFONT, (WPARAM)hFont, TRUE);
 	SendMessageW(hSendBtn, WM_SETFONT, (WPARAM)hFontBold, TRUE);
 
-	// Zeroing error code and replacing default key handler. Needed to handle custom ENTER and CTRL+A functions
+	// Subclass the edit control to handle custom keyboard shortcuts.
 	SetLastError(0);
 	oldEditProc = (WNDPROC)SetWindowLongPtrW(hEdit, GWLP_WNDPROC, (LONG_PTR)EditProc);
 }
@@ -115,13 +108,15 @@ void ResizeMainWindow(HWND hWnd, int width, int height) {
 }
 
 void CleanupGdi(void) {
-	// First cleanup fonts to prevent GDI leak.
-	DeleteObject(hFont);
-	DeleteObject(hFontBold);
+	if (hFont) {
+		DeleteObject(hFont);
+		hFont = NULL;
+	}
 
-	// Then set its handles to NULL.
-	hFont = NULL;
-	hFontBold = NULL;
+	if (hFontBold) {
+		DeleteObject(hFontBold);
+		hFontBold = NULL;
+	}
 }
 
 LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
@@ -173,14 +168,13 @@ LRESULT CALLBACK EditProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 	if (uMsg == WM_GETDLGCODE) {
 		return DLGC_WANTALLKEYS | CallWindowProc(oldEditProc, hWnd, uMsg, wParam, lParam);
 	} else if (uMsg == WM_KEYDOWN) {
-		// EDIT control do not have native Select All.
-		// This is a Windows limitation - needed to handle it manually.
+		// Handle Ctrl+A to select all text in the edit control.
 		if (wParam == 'A' && (GetKeyState(VK_CONTROL) & 0x8000)) {
 			SendMessageW(hWnd, EM_SETSEL, 0, -1);
 			return 0;
 		}
 
-		// Acting like a normal messengers - Send on Enter, Shift+Enter for new line.
+		// Send on Enter; use Shift+Enter to insert a newline.
 		if (wParam == VK_RETURN) {
 			if (GetAsyncKeyState(VK_SHIFT) & 0x8000) {
 				return CallWindowProcW(oldEditProc, hWnd, uMsg, wParam, lParam);
@@ -190,8 +184,7 @@ LRESULT CALLBACK EditProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 			}
 		}
 
-		// This will not work in release build - it trigger debug dialog which
-		// display internal values. In release, code responsible for this dialog is removed.
+		// Debug-only shortcuts; these handlers are excluded from release builds.
 		if (GetKeyState(VK_CONTROL) & 0x8000 && (GetKeyState(VK_SHIFT) & 0x8000)) {
 			switch (wParam) {
 				case 'D': ShowDebugInfo(hWnd); return 0;
@@ -267,7 +260,7 @@ INT_PTR CALLBACK ConnectDialogProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lP
 	return FALSE;
 }
 
-// This is a wrapper around window procedure, so network can't touch user interface directly.
+// Queue a message for processing by the UI thread.
 void UIAddMessage(const wchar_t* msg) {
 	if (!hWndGlobal || !msg) return;
 	wchar_t* copy = _wcsdup(msg);
@@ -275,10 +268,7 @@ void UIAddMessage(const wchar_t* msg) {
 	if (!PostMessageW(hWndGlobal, WM_APP_ADDMSG, 0, (LPARAM)copy)) free(copy);
 }
 
-// This is a purely informational dialog - it shows server IP,
-// so user can share it with others. It is not required for core logic.
-// Because MicroChat do not have gethostbyname fallback (outdated method), UDP hack will return 0.0.0.0.
-// Do not try to connect to 0.0.0.0 since it always fails (works only as source, not destination).
+// GetDefaultIP() may return 0.0.0.0 if no usable local address is detected.
 DWORD WINAPI ShowServerIpMessage(LPVOID lpParam) {
 	(void)lpParam;
 

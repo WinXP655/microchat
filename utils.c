@@ -8,23 +8,22 @@ void GetLocalComputerName(void) {
 }
 
 bool GetDefaultIP(wchar_t *ip_buffer, size_t size) {
-	// Note: this hack works only on Windows 2000 and higher.
-
+	// Use a UDP socket to determine the local address selected by Windows.
 	SOCKET s = socket(AF_INET, SOCK_DGRAM, 0);
 	if (s == INVALID_SOCKET) return false;
 
+	// Any reachable IPv4 address can be used as the UDP destination.
 	struct sockaddr_in remote = {0};
 	remote.sin_family = AF_INET;
 	remote.sin_port = htons(53);
-	remote.sin_addr.s_addr = inet_addr("8.8.8.8"); // Google DNS, but works with any reachable IP.
+	remote.sin_addr.s_addr = inet_addr("8.8.8.8");
 
-	// UDP hack: connect() on UDP keep address in memory...
+	// UDP connect() selects a local address without establishing a connection.
 	if (connect(s, (struct sockaddr*)&remote, sizeof(remote)) != 0) {
 		closesocket(s);
 		return false;
 	}
 
-	// ... and then getsockname() return local IP address which will be displayed.
 	struct sockaddr_in local;
 	int len = sizeof(local);
 	if (getsockname(s, (struct sockaddr*)&local, &len) != 0) {
@@ -60,7 +59,7 @@ void AddMessage(const wchar_t* msg) {
 	int len = GetWindowTextLengthW(hMsgDisplay);
 	SendMessageW(hMsgDisplay, EM_SETSEL, len, len);
 
-	// Using EM_REPLACESEL instead SetWindowText to add string without overwriting entire buffer.
+	// Use EM_REPLACESEL to append text without replacing the entire control contents.
 	if (len > 0) SendMessageW(hMsgDisplay, EM_REPLACESEL, FALSE, (LPARAM)L"\r\n");
 	SendMessageW(hMsgDisplay, EM_REPLACESEL, FALSE, (LPARAM)to_display);
 	SendMessageW(hMsgDisplay, WM_VSCROLL, SB_BOTTOM, 0);
@@ -76,8 +75,7 @@ void CleanupAndExit(void) {
 		shutdown(client_socket, SD_BOTH);
 	}
 
-	// WaitFotSingleObject can be used on recv thread without hang
-	// in this order: shutdown - wait - close socket
+	// Shutdown the socket before waiting for the receive thread to exit.
 	if (receive_thread != NULL) {
 		WaitForSingleObject(receive_thread, THREAD_WAIT_MS);
 		CloseHandle(receive_thread);

@@ -1,9 +1,7 @@
 // MicroChat by WinXP655
-// Minimal chat framework written on pure C.
+// Minimal chat framework written in pure C.
 // Official repository: https://github.com/WinXP655/microchat.
 // MIT License - free to use, modify and distribute.
-
-// -------------------------------------------------
 
 #include "microchat.h"
 
@@ -29,7 +27,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPWSTR lpCmdLi
 	} else {
 		INT_PTR dlg = DialogBoxParamW(hInstance, MAKEINTRESOURCEW(1), NULL, ConnectDialogProc, 0);
 
-		// -1 = dialog failed to create.
+		// DialogBoxParamW returns -1 if the dialog could not be created.
 		if (dlg == -1) {
 			MessageBoxW(NULL, L"Could not load connection dialog.", L"MicroChat", MB_OK);
 			return 0;
@@ -61,20 +59,24 @@ LONG WINAPI CrashHandler(EXCEPTION_POINTERS* ExceptionInfo) {
 	swprintf(msg, sizeof(msg) / sizeof(wchar_t), L"Critical error!\nCode: 0x%08lX\nAddress: %p", code, address);
 	MessageBoxW(NULL, msg, L"MicroChat", MB_OK);
 
-	// Write log file
 	HANDLE hFile = CreateFileW(L"crashlog.txt", FILE_APPEND_DATA, FILE_SHARE_READ, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
 	if (hFile != INVALID_HANDLE_VALUE) {
 		time_t now = time(NULL);
-		struct tm* t = localtime(&now);
-		char time_str[32];
-		strftime(time_str, sizeof(time_str), "%Y-%m-%d %H:%M:%S", t);
+		struct tm time_info;
+		char time_str[32] = "Unknown time";
+
+		if (localtime_s(&time_info, &now) == 0) {
+			strftime(time_str, sizeof(time_str), "%Y-%m-%d %H:%M:%S", &time_info);
+		}
 
 		char buf[128]; 
 		int len = snprintf(buf, sizeof(buf), "[%s] Crash: 0x%08lX at %p\r\n", time_str, code, address);
+
 		if (len > 0 && len < (int)sizeof(buf)) {
 			DWORD written;
 			WriteFile(hFile, buf, len, &written, NULL);
 		}
+
 		CloseHandle(hFile);
 	}
 

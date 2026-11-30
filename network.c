@@ -13,7 +13,6 @@ bool is_server = false;
 volatile LONG is_running = TRUE;
 
 bool InitializeNetwork(bool server_mode, HINSTANCE hInstance, int nCmdShow) {
-	// Moved getting local computer name to InitializeNetwork since it didn't had sense in wWinMain.
 	GetLocalComputerName();
 
 	WSADATA wsa;
@@ -29,7 +28,8 @@ bool InitializeNetwork(bool server_mode, HINSTANCE hInstance, int nCmdShow) {
 		return false;
 	}
 
-	// _beginthreadex allows us to wait for thread, own it, close its handle and etc. unlike _beginthread, where it is very primitive (no security, thread owning).
+	// _beginthreadex allows us to wait for thread, own it, close its handle and etc.
+	// _beginthread was very primitive (no security, thread owning).
 	unsigned int threadID;
 	HANDLE hThread = (HANDLE)_beginthreadex(NULL, 0, ReceiveMessages, NULL, 0, &threadID);
 
@@ -67,7 +67,7 @@ bool StartServer(HINSTANCE hInstance, int nCmdShow) {
 		return false;
 	}
 
-	// Get IP before creating thread, so the value for dialog will be ready.
+	// Resolve the local IP before starting server info dialog.
 	GetDefaultIP(server_ip, sizeof(server_ip) / sizeof(wchar_t));
 	CreateThread(NULL, 0, (LPTHREAD_START_ROUTINE)ShowServerIpMessage, NULL, 0, NULL);
 
@@ -91,7 +91,6 @@ bool StartServer(HINSTANCE hInstance, int nCmdShow) {
 
 		client_socket = temp_client;
 
-		// Convert IP from char* to wchar_t
 		char ip_utf8[16];
 		strncpy(ip_utf8, inet_ntoa(client_addr.sin_addr), 15);
 		ip_utf8[15] = '\0';
@@ -102,7 +101,6 @@ bool StartServer(HINSTANCE hInstance, int nCmdShow) {
 
 	closesocket(server_fd);
 
-	// Receive peer name (UTF-8 -> wchar_t)
 	char peer_name_utf8[256];
 	int recv_len = recv(client_socket, peer_name_utf8, sizeof(peer_name_utf8) - 1, 0);
 	if (recv_len <= 0) {
@@ -116,7 +114,6 @@ bool StartServer(HINSTANCE hInstance, int nCmdShow) {
 	MultiByteToWideChar(CP_UTF8, 0, peer_name_utf8, -1, peer_name, sizeof(peer_name) / sizeof(wchar_t));
 	if (peer_name[0] == L'\0') wcscpy(peer_name, L"<Unknown>");
 
-	// Send computer name (wchar_t -> UTF-8)
 	char computer_name_utf8[256];
 	WideCharToMultiByte(CP_UTF8, 0, computer_name, -1, computer_name_utf8, sizeof(computer_name_utf8), NULL, NULL);
 	send(client_socket, computer_name_utf8, strlen(computer_name_utf8) + 1, 0);
@@ -140,7 +137,6 @@ bool StartClient(HINSTANCE hInstance, int nCmdShow) {
 	server_addr.sin_family = AF_INET;
 	server_addr.sin_port = htons(PORT);
 
-	// Convert server_ip (wchar_t) to char* for inet_addr
 	char server_ip_utf8[16];
 	WideCharToMultiByte(CP_UTF8, 0, server_ip, -1, server_ip_utf8, sizeof(server_ip_utf8), NULL, NULL);
 	server_addr.sin_addr.s_addr = inet_addr(server_ip_utf8);
@@ -152,8 +148,9 @@ bool StartClient(HINSTANCE hInstance, int nCmdShow) {
 		return false;
 	}
 
-	// Calling getsockname() after connect modify socket type from "soft" to "hard" bind on Vista+ systems.
-	// On pre-Vista systems it also disable "Weak Host Model" (which can display random network interface instead real).
+	// Get the local IP address selected by Windows for this connection.
+	// This is useful when there is multiple network interfaces,
+	// where the OS automatically selects the source address while connect().
 	struct sockaddr_in server_info;
 	int len = sizeof(server_info);
 	if (getsockname(client_socket, (struct sockaddr*)&server_info, &len) != 0) {
@@ -165,7 +162,6 @@ bool StartClient(HINSTANCE hInstance, int nCmdShow) {
 		MultiByteToWideChar(CP_UTF8, 0, ip_utf8, -1, peer_ip, sizeof(peer_ip) / sizeof(wchar_t));
 	}
 
-	// Send computer name (wchar_t -> UTF-8)
 	char computer_name_utf8[256];
 	WideCharToMultiByte(CP_UTF8, 0, computer_name, -1, computer_name_utf8, sizeof(computer_name_utf8), NULL, NULL);
 	send(client_socket, computer_name_utf8, strlen(computer_name_utf8) + 1, 0);
@@ -175,7 +171,6 @@ bool StartClient(HINSTANCE hInstance, int nCmdShow) {
 	tv.tv_usec = NET_TIMEOUT_USEC;
 	setsockopt(client_socket, SOL_SOCKET, SO_RCVTIMEO, (char*)&tv, sizeof(tv));
 
-	// Receive peer name (UTF-8 -> wchar_t)
 	char peer_name_utf8[256];
 	int recv_len = recv(client_socket, peer_name_utf8, sizeof(peer_name_utf8) - 1, 0);
 	if (recv_len <= 0) {
@@ -197,8 +192,7 @@ bool StartClient(HINSTANCE hInstance, int nCmdShow) {
 	return true;
 }
 
-// This thread runs asynchronously and pushes updates direcly to UI via AddMessage.
-// Make sure UI handles are still valid at moment. Not so good practice, but acceptable.
+// This thread receive messages asynchronously and forwards them to the UI using UIAddMessage().
 unsigned int __stdcall ReceiveMessages(void* arg) {
 	(void)arg;
 	char buffer[BUFFER_SIZE];
@@ -224,11 +218,10 @@ unsigned int __stdcall ReceiveMessages(void* arg) {
 			break;
 		}
 
-		// Since UTF-8 can be more than 1-2 bytes per char, we need to trim carefully.
+		// Remove any incomplete UTF-8 sequence at the end of the received buffer.
 		int b = TrimIncompleteUTF8(buffer, bytes);
 		buffer[b] = '\0';
 
-		// Convert received buffer to Unicode for display.
 		wchar_t wbuffer[BUFFER_SIZE];
 		if (MultiByteToWideChar(CP_UTF8, 0, buffer, -1, wbuffer, BUFFER_SIZE) <= 0) continue;
 
@@ -240,7 +233,6 @@ unsigned int __stdcall ReceiveMessages(void* arg) {
 }
 
 void SendCurrentMessage(HWND hWnd) {
-	// Counting characters including formatting.
 	int msglen = GetWindowTextLengthW(hEdit);
 	int maxallowed = (BUFFER_SIZE - 1) - wcslen(computer_name) - 4;
 	if (maxallowed < 1) maxallowed = 1;
@@ -263,7 +255,7 @@ void SendCurrentMessage(HWND hWnd) {
 		// Convert to UTF-8 for transmission
 		char utf8_buffer[BUFFER_SIZE + 128];
 		int msg_len = WideCharToMultiByte(CP_UTF8, 0, full_msg, -1, utf8_buffer, sizeof(utf8_buffer), NULL, NULL);
-		if (msg_len <= 1) return; // Do not send garbage when failed to convert
+		if (msg_len <= 1) return; // Abort transmission if UTF-8 conversion failed.
 
 		int sent = send(client_socket, utf8_buffer, msg_len - 1, 0);
 		if (sent == SOCKET_ERROR) {
@@ -275,7 +267,6 @@ void SendCurrentMessage(HWND hWnd) {
 
 	SetWindowTextW(hEdit, L"");
 
-	// Remove any lingering Enter key messages.
 	MSG nextMsg;
 	while (PeekMessage(&nextMsg, hWnd, WM_KEYFIRST, WM_KEYLAST, PM_REMOVE)) {
 		if (nextMsg.message == WM_KEYDOWN && nextMsg.wParam == VK_RETURN) continue;
@@ -289,7 +280,6 @@ void Disconnect(void) {
 	AddMessage(leave_msg);
 
 	if (client_socket != INVALID_SOCKET) {
-		// Convert wchar_t to UTF-8 for network
 		char utf8_msg[256];
 		WideCharToMultiByte(CP_UTF8, 0, leave_msg, -1, utf8_msg, sizeof(utf8_msg), NULL, NULL);
 		send(client_socket, utf8_msg, strlen(utf8_msg), 0);
