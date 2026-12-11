@@ -23,7 +23,7 @@ MicroChat uses a minimalistic, yet thread-safe model. There are two primary exec
 - **UI Proxy:** The Receive Thread **never touches HWND directly**. It uses `UIAddMessage()`, which duplicates the string (`_wcsdup`) and posts it via `PostMessage(WM_APP_ADDMSG, ...)`. The UI Thread frees the memory. This prevents race conditions and deadlocks.
 
 ## Network Protocol
-Unlike QuickChat, MicroChat uses an extremely barebones, stateless protocol. There is no handshake marker, no obfuscation, and no length prefix.
+MicroChat uses an extremely barebones, stateless protocol. There is no handshake marker, no obfuscation, and no length prefix.
 
 ### 1. Handshake
 - **Client:** Connects to `PORT` (1723). Sends its `computer_name` encoded in **UTF-8, including the null terminator (`\0`)**.
