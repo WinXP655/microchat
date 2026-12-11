@@ -2,8 +2,6 @@
 - Added check of WriteFile when writing crash log.
 - Added Esc key to clear the message input.
 - Added Tab key navigation between controls.
-
-Build script updates:
 - Added build script release hash check.
 - Added checking for unknown build args.
 - Improved build script output consistency.
