@@ -41,6 +41,7 @@ extern HWND hSendBtn;
 extern HWND hMsgDisplay;
 extern HWND hWndGlobal;
 extern WNDPROC oldEditProc;
+extern WNDPROC oldDisplayProc;
 extern HFONT hFont;
 extern HFONT hFontBold;
 

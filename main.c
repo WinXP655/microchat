@@ -39,8 +39,10 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPWSTR lpCmdLi
 
 	MSG msg;
 	while (GetMessageW(&msg, NULL, 0, 0)) {
-		TranslateMessage(&msg);
-		DispatchMessage(&msg);
+		if (!IsDialogMessageW(hWndGlobal, &msg)) {
+			TranslateMessage(&msg);
+			DispatchMessage(&msg);
+		}
 	}
 
 	return msg.wParam;
@@ -55,11 +57,12 @@ LONG WINAPI CrashHandler(EXCEPTION_POINTERS* ExceptionInfo) {
 		address = ExceptionInfo->ExceptionRecord->ExceptionAddress;
 	}
 
-	wchar_t msg[128]; 
+	wchar_t msg[128];
 	swprintf(msg, sizeof(msg) / sizeof(wchar_t), L"Critical error!\nCode: 0x%08lX\nAddress: %p", code, address);
-	MessageBoxW(NULL, msg, L"MicroChat", MB_OK);
+	MessageBoxW(NULL, msg, L"MicroChat", MB_OK | MB_ICONERROR);
 
 	HANDLE hFile = CreateFileW(L"crashlog.txt", FILE_APPEND_DATA, FILE_SHARE_READ, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+
 	if (hFile != INVALID_HANDLE_VALUE) {
 		time_t now = time(NULL);
 		struct tm time_info;
@@ -69,12 +72,25 @@ LONG WINAPI CrashHandler(EXCEPTION_POINTERS* ExceptionInfo) {
 			strftime(time_str, sizeof(time_str), "%Y-%m-%d %H:%M:%S", &time_info);
 		}
 
-		char buf[128]; 
-		int len = snprintf(buf, sizeof(buf), "[%s] Crash: 0x%08lX at %p\r\n", time_str, code, address);
+		wchar_t buffer[128];
+		int len = swprintf(buffer, sizeof(buffer) / sizeof(wchar_t), L"[%hs] Crash: 0x%08lX at %p\r\n", time_str, code, address);
 
-		if (len > 0 && len < (int)sizeof(buf)) {
-			DWORD written;
-			WriteFile(hFile, buf, len, &written, NULL);
+		if (len > 0 && len < (int)(sizeof(buffer) / sizeof(wchar_t))) {
+			char utf8_buffer[256];
+
+			int utf8_len = WideCharToMultiByte(CP_UTF8, 0, buffer, len, utf8_buffer, sizeof(utf8_buffer), NULL, NULL);
+
+			if (utf8_len > 0) {
+				DWORD written;
+
+				if (!WriteFile(hFile, utf8_buffer, (DWORD)utf8_len, &written, NULL)) {
+					DWORD err = GetLastError();
+
+					wchar_t crashlog_err[128];
+					swprintf(crashlog_err, sizeof(crashlog_err) / sizeof(wchar_t), L"WriteFile failed: %lu.\nCrash report was not saved.", err);
+					MessageBoxW(NULL, crashlog_err, L"MicroChat", MB_OK);
+				}
+			}
 		}
 
 		CloseHandle(hFile);

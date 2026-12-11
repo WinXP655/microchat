@@ -7,6 +7,7 @@ HWND hSendBtn = NULL;
 HWND hMsgDisplay = NULL;
 HWND hWndGlobal = NULL;
 WNDPROC oldEditProc = NULL;
+WNDPROC oldDisplayProc = NULL;
 HFONT hFont = NULL;
 HFONT hFontBold = NULL;
 
@@ -68,7 +69,7 @@ void CreateAppFonts(HWND hWnd) {
 void CreateAppControls(HWND hWnd) {
 	hMsgDisplay = CreateWindowW(
 		L"EDIT", L"",
-		WS_CHILD | WS_VISIBLE | WS_BORDER | WS_VSCROLL |
+		WS_CHILD | WS_VISIBLE | WS_BORDER | WS_TABSTOP | WS_VSCROLL |
 		ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL,
 		0, 0, 520, 240,
 		hWnd, (HMENU)ID_MSG_DISPLAY, NULL, NULL
@@ -76,14 +77,14 @@ void CreateAppControls(HWND hWnd) {
 
 	hEdit = CreateWindowW(
 		L"EDIT", L"", 
-		WS_CHILD | WS_VISIBLE | WS_BORDER |
+		WS_CHILD | WS_VISIBLE | WS_BORDER | WS_TABSTOP |
 		ES_MULTILINE | ES_WANTRETURN | WS_VSCROLL,
 		0, 240, 430, 30,
 		hWnd, (HMENU)ID_EDIT, NULL, NULL);
 
 	hSendBtn = CreateWindowW(
 		L"BUTTON", L"Send", 
-		WS_CHILD | WS_VISIBLE |
+		WS_CHILD | WS_VISIBLE | WS_TABSTOP |
 		BS_PUSHBUTTON,
 		430, 240, 60, 40,
 		hWnd, (HMENU)ID_SEND, NULL, NULL);
@@ -95,6 +96,7 @@ void CreateAppControls(HWND hWnd) {
 	// Subclass the edit control to handle custom keyboard shortcuts.
 	SetLastError(0);
 	oldEditProc = (WNDPROC)SetWindowLongPtrW(hEdit, GWLP_WNDPROC, (LONG_PTR)EditProc);
+	oldDisplayProc = (WNDPROC)SetWindowLongPtrW(hMsgDisplay, GWLP_WNDPROC, (LONG_PTR)EditProc);
 }
 
 void ResizeMainWindow(HWND hWnd, int width, int height) {
@@ -145,7 +147,11 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
 		case WM_SIZE:
 			ResizeMainWindow(hWnd, LOWORD(lParam), HIWORD(lParam));
 			return 0;
-		
+
+		case WM_SETFOCUS:
+			SetFocus(hEdit);
+			break;
+
 		case WM_APP_ADDMSG: {
 			wchar_t* m = (wchar_t*)lParam;
 			if (m) {
@@ -159,33 +165,61 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
 }
 
 LRESULT CALLBACK EditProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
+	WNDPROC oldProc = (hWnd == hEdit) ? oldEditProc : oldDisplayProc;
+
 	if (uMsg == WM_CHAR) {
 		if (wParam == 1 && (GetKeyState(VK_CONTROL) & 0x8000)) return 0;
 		if (wParam == VK_TAB) return 0;
-		if (wParam == VK_RETURN && !(GetAsyncKeyState(VK_SHIFT) & 0x8000)) return 0;
+
+		if (wParam == VK_RETURN && !(GetAsyncKeyState(VK_SHIFT) & 0x8000)) {
+			if (hWnd == hEdit && (GetKeyState(VK_SHIFT & 0x8000))) {
+				return CallWindowProcW(oldProc, hWnd, uMsg, wParam, lParam);
+			}
+			return 0;
+		}
 	}
 
 	if (uMsg == WM_GETDLGCODE) {
-		return DLGC_WANTALLKEYS | CallWindowProc(oldEditProc, hWnd, uMsg, wParam, lParam);
-	} else if (uMsg == WM_KEYDOWN) {
+		return DLGC_WANTCHARS | DLGC_WANTARROWS | DLGC_WANTMESSAGE;
+	}
+
+	if (uMsg == WM_KEYDOWN) {
 		// Handle Ctrl+A to select all text in the edit control.
 		if (wParam == 'A' && (GetKeyState(VK_CONTROL) & 0x8000)) {
 			SendMessageW(hWnd, EM_SETSEL, 0, -1);
 			return 0;
 		}
 
+		// UI navigation via Tab key.
+		if (wParam == VK_TAB) {
+			HWND hNext = GetNextDlgTabItem(GetParent(hWnd), hWnd, GetKeyState(VK_SHIFT) & 0x8000);
+			if (hNext) SetFocus(hNext);
+			return 0;
+		}
+
+		// Escape to clear message input.
+		if (wParam == VK_ESCAPE) {
+			if (hWnd == hEdit) {
+				SetWindowTextW(hEdit, L"");
+				return 0;
+			}
+			return CallWindowProcW(oldProc, hWnd, uMsg, wParam, lParam);
+		}
+
 		// Send on Enter; use Shift+Enter to insert a newline.
 		if (wParam == VK_RETURN) {
-			if (GetAsyncKeyState(VK_SHIFT) & 0x8000) {
-				return CallWindowProcW(oldEditProc, hWnd, uMsg, wParam, lParam);
-			} else {
-				PostMessageW(GetParent(hWnd), WM_COMMAND, MAKEWPARAM(ID_SEND, 0), 0);
-				return 0;
+			if (hWnd == hEdit) {
+				if (GetAsyncKeyState(VK_SHIFT) & 0x8000) {
+					return CallWindowProcW(oldEditProc, hWnd, uMsg, wParam, lParam);
+				} else {
+					PostMessageW(GetParent(hWnd), WM_COMMAND, MAKEWPARAM(ID_SEND, 0), 0);
+					return 0;
+				}
 			}
 		}
 
 		// Debug-only shortcuts; these handlers are excluded from release builds.
-		if (GetKeyState(VK_CONTROL) & 0x8000 && (GetKeyState(VK_SHIFT) & 0x8000)) {
+		if (hWnd == hEdit && GetKeyState(VK_CONTROL) & 0x8000 && (GetKeyState(VK_SHIFT) & 0x8000)) {
 			switch (wParam) {
 				case 'D': ShowDebugInfo(hWnd); return 0;
 				case 'C': TriggerCrash(); return 0;
@@ -246,7 +280,6 @@ INT_PTR CALLBACK ConnectDialogProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lP
 						SetFocus(GetDlgItem(hwnd, IDC_IP));
 						return TRUE;
 					}
-
 					EndDialog(hwnd, IDOK);
 					return TRUE;
 

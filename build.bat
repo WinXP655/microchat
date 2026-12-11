@@ -11,6 +11,12 @@ if "%1"=="" goto :done_parse
 if /i "%1"=="/dbg" set DBG=1
 if /i "%1"=="/clean" set CLEAN=1
 if /i "%1"=="/help" set HELP=1
+
+if /i not "%1"=="/dbg" if /i not "%1"=="/clean" if /i not "%1"=="/help" (
+    echo Unknown option: %1.
+    exit /b 1
+)
+
 shift
 goto :parse_args
 :done_parse
@@ -28,7 +34,7 @@ if %HELP%==1 (
     goto end
 )
 
-echo Build parameters: Clean: %CLEAN% Debug: %DBG%
+echo Build args: Clean = %CLEAN%, Debug = %DBG%.
 echo.
 
 if %CLEAN%==1 (
@@ -49,29 +55,32 @@ if %PREVBLD%==1 echo Warning! One or several previous build files has been detec
 echo Building dialog...
 windres -c 65001 --target=pe-i386 servconn.rc -o servconn.o
 if %errorlevel% neq 0 (
-    echo [ERROR] Dialog FAILED
+    echo Error: Building dialog failed.
     exit /b 1
 )
-echo [OK] Dialog built
+echo Dialog built successfully.
 
 echo Compiling MicroChat...
 if %DBG%==1 (
     echo Build type: Debug.
     gcc main.c network.c ui.c utils.c servconn.o debug.c -o microchat_dbg.exe -m32 -lgdi32 -lws2_32 -lcomctl32 -mwindows -Wall -Wextra -municode -D_DEBUG -Wl,--gc-sections 
     if %errorlevel% neq 0 (
-        echo [ERROR] Build FAILED
+        echo Error: Failed to build microchat_dbg.exe
         exit /b 1
     )
-    echo [OK] Build successful: microchat_dbg.exe ^(debug^)
+    echo Build successful: microchat_dbg.exe ^(debug^)
     goto end
 )
 
 gcc main.c network.c ui.c utils.c servconn.o debug.c -o microchat.exe -m32 -lgdi32 -lws2_32 -lcomctl32 -mwindows -Os -s -ffunction-sections -fdata-sections -Wl,--gc-sections -Wall -Wextra -municode -Wl,--gc-sections -Wl,--subsystem,windows:5.0
 if %errorlevel% neq 0 (
-    echo [ERROR] Build FAILED
+    echo Error: Failed to build microchat.exe
     exit /b 1
 )
-echo [OK] Build successful: microchat.exe
+echo Build successful: microchat.exe
+echo.
+
+certutil -hashfile microchat.exe SHA256
 
 endlocal
 
