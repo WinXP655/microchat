@@ -23,6 +23,16 @@ Do not use MicroChat to transmit sensitive information over untrusted networks.
 
 If you plan to use MicroChat for production, recommended to impement a real encryption and protocol.
 
+## Keyboard Shortcuts
+| Shortcut | Action |
+|---|---|
+| `Tab` | Move to the next UI control |
+| `Shift + Tab` | Move to the previous UI control |
+| `Ctrl + A` | Select all text |
+| `Enter` | Send message |
+| `Shift + Enter` | Insert a new line |
+| `Esc` | Clear the message input field |
+
 ## Requirements
 - **Compiler:** 
   - **GCC/MinGW-w64** (via MSYS2 or Cygwin) - recommended for MicroChat builds.
