@@ -1,4 +1,14 @@
-**MicroChat (Current, 30 November 2026)**:
+**MicroChat (Current, 11 December 2026)**:
+- Added check of WriteFile when writing crash log.
+- Added Esc key to clear the message input.
+- Added Tab key navigation between controls.
+
+Build script updates:
+- Added build script release hash check.
+- Added checking for unknown build args.
+- Improved build script output consistency.
+
+**MicroChat (30 November 2026)**:
 - Removed obvious comments.
 - Rewritten some comments.
 - Added check for handle presence of fonts in CleanupGdi.
