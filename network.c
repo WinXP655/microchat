@@ -133,7 +133,7 @@ bool StartClient(HINSTANCE hInstance, int nCmdShow) {
 		return false;
 	}
 
-	struct sockaddr_in server_addr = { 0 };
+	struct sockaddr_in server_addr = {0};
 	server_addr.sin_family = AF_INET;
 	server_addr.sin_port = htons(PORT);
 

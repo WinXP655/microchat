@@ -184,7 +184,6 @@ LRESULT CALLBACK EditProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 	}
 
 	if (uMsg == WM_KEYDOWN) {
-		// Handle Ctrl+A to select all text in the edit control.
 		if (wParam == 'A' && (GetKeyState(VK_CONTROL) & 0x8000)) {
 			SendMessageW(hWnd, EM_SETSEL, 0, -1);
 			return 0;
@@ -242,7 +241,6 @@ BOOL ValidateAndSetIP(HWND hwnd) {
 		return FALSE;
 	}
 
-	// Validate IP format
 	int octets[4];
 	int valid = (swscanf(p, L"%d.%d.%d.%d", &octets[0], &octets[1], &octets[2], &octets[3]) == 4);
 
