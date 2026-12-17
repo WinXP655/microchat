@@ -2,26 +2,27 @@
 
 <img width="506" height="313" alt="image" src="https://github.com/user-attachments/assets/2cb991f4-f0e3-4d4f-8301-1814831c30e8" />
 
-**MicroChat** is an open-source and ultra-light chat framework, written on pure C with raw WinAPI. 
+**MicroChat** is an open-source, ultra-light chat framework written in pure C using Win32 API. 
 No heavy libraries and extra dependencies.
 
 ## Project Status:
-Project is feature-complete and frozen.\
-No features are planned, but it serves as a stable, lightweight baseline and framework for chat applications.
+MicroChat is feature-complete and frozen.
+
+No new features are planned. The project remain available as a lightweight starting point for building custom chat apps.
 
 ## Features
-- **No dependencies:** Works everywhere (Windows 2000 - Windows 11).
-- **Lightweight:** Single-file executable, low memory footprint.
-- **Pure C implementation:** No external libraries beyond standard Win32 API
-- **Open source:** Fully transparent, easy to audit or extend.
-- **Cross-version compatible:** Designed to run on legacy and modern systems.
+- No external dependencies: Uses the standard Win32 API and WinSock.
+- Lightweight: Builds into a single executable with a small memory footprint.
+- Pure C: Written entirely in C without third-party libraries.
+- Open-source: The source code is available to inspect, modify, and extend.
+- Wide compatibility: Designed to run on both legacy and modern Windows versions.
 
-## **Security Notice:**
-MicroChat transmits all data in **plain text** by default.\
-It does not provide encryption, peer authentication, or protection against network interception.\
-Do not use MicroChat to transmit sensitive information over untrusted networks.
+## Security Notice:
+MicroChat sends messages in plain text. It does not provide encryption, peer authentication, or protection against network interception.
 
-If you plan to use MicroChat for production, recommended to impement a real encryption and protocol.
+Avoid sending sensitive information over untrusted networks.
+
+If you plan to use MicroChat in a production application, implement proper encryption and protocol validation before deployment.
 
 ## Keyboard Shortcuts
 | Shortcut | Action |
@@ -29,57 +30,53 @@ If you plan to use MicroChat for production, recommended to impement a real encr
 | `Tab` | Move to the next UI control |
 | `Shift + Tab` | Move to the previous UI control |
 | `Ctrl + A` | Select all text |
-| `Enter` | Send message |
+| `Enter` | Send a message |
 | `Shift + Enter` | Insert a new line |
 | `Esc` | Clear the message input field |
 
 ## Requirements
-- **Compiler:** 
-  - **GCC/MinGW-w64** (via MSYS2 or Cygwin) - recommended for MicroChat builds.
-- **Resource Editing Tool:** 
-  - **Resource Hacker** is optional and only needed if you want to edit the embedded icon/dialog after compiling.
-- **Basic Skills:**
-  - Knowledge of **CMD/CLI** navigation.
-  - Intermediate understanding of **C programming, WinAPI and WinSock**.
-- **Build Environment:**
-  - Any **Windows OS** starting from Windows Vista (Win 7, 10, 11 recommended for build tools).
-- **Testing Environment:**
-  - Virtual Machines preferred: 2000, XP, 7 through 11.
-  - Compatibility depends on the Windows API used by MicroChat.
+- Compiler: GCC/MinGW-w64. Recommended for building MicroChat.
+- Resource editor: Resource Hacker (optional). Useful for changing the embedded icon, dialog resources, and version information.
+- Basic Skills:
+  - Familiarity with CMD or command-line navigation.
+  - Intermediate knowledge of C, Win32 API, and WinSock.
+- Build environment: Windows Vista or newer. Windows 7, 10, or 11 are recommended for the build tools.
+- Testing environment: Virtual machines are useful for testing compatibility across Windows 2000, XP, 7, and newer versions. Actual compatibility depends on the APIs used by the application.
 
 ## Use Cases
-1. **Base for custom chat application**: Adapt the port, UI and build your own messenger.
-2. **Learning Win32 and WinSock**: Minimal, readbale example of TCP sockets, threading and Win32 UI.
-3. **Embedded chat in tools**: Add a simple chat window into your application.
-4. **Legacy system development**: Works on Windows 2000 and newer.
-5. **Educational projects**: Study how a chat framework works internally.
-6. **Rapid prototyping**: Test network logic without writing full application.
+1. Base for custom chat applications: Adapt the port and interface to build your own messenger.
+2. Learning Win32 and Winsock: Explore a compact example of TCP sockets, threading, and Win32 UI development.
+3. Embedded chat: Add a simple chat interface to an existing application or tool.
+4. Legacy system development: Use the framework as a starting point for applications targeting older Windows versions.
+5. Educational projects: Study how a basic chat application is structured and how its components work together.
+6. Rapid prototyping: Experiment with network communication and UI logic without building an entire application from scratch.
 
-## Compiling (using gcc from MinGW-w64 as example)
+## Compiling (using gcc with MinGW-w64)
 
-### 1. Compiling code
-- Download or clone this repository.
-- Run `build.bat`.\
-  Make sure you have GCC in PATH.
+### 1. Compiling the Code
+- Download or clone the repository.
+- Run `build.bat`.
+- Make sure GCC is available in your PATH.
 
 ### 2. Customization (optional)
-Using Resource Hacker you also can add:
-- Your icon (Action -> Add an Image or Other Binary Resource)
-- Your version info (Action -> Add using Script Template)
-- And anything else.
+You can use Resource Hacker to modify the compiled executable.
+
+- Change the application icon (Action -> Add an Image or Other Binary Resource).
+- Add or edit version information (Action -> Add using Script Template).
+- Modify other embedded resources as needed.
 
 ## 3. Extend MicroChat
-Build anything from this raw engine:
-1. **Copy** source code files into your project.
-2. **Adapt**: Change the port, swap the UI (Qt/WPF/Console), or strip it for a library.
-3. **Customize**: Implement your own protocol, encryption, or binary data handling.
-4. **Build & Deploy**: Compile with GCC/MSVC and run anywhere.
+Use MicroChat as a starting point for your own application:
+1. Copy the source files into your project.
+2. Adapt the code by changing the port, replacing the UI (Qt, WPF, or console), or stripping out components you don't need.
+3. Add your own protocol, encryption, or binary data handling.
+4. Build and deploy using GCC, MSVC, or another compatible toolchain.
 
-## Looking for more details?
-Check out DOCS.md for more information.
+## Looking for More Details?
+See DOCS.md for information about the internal architecture, threading model, network protocol, and implementation details.
 
 ## License
-This application is distributed under MIT license. Explore, learn, enhance.
+MicroChat is distributed under the MIT License.
 
 ---
 
