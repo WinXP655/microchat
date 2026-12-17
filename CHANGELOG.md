@@ -1,4 +1,12 @@
-**MicroChat (Current, 11 December 2026)**:
+**MicroChat (Current, 17 December 2026)**:
+- Replaced GDI Stats with Process Info (Ctrl+Shift+P).
+- Removed unused hWnd argument from ShowDebugInfo.
+- Made internal functions private.
+- Fixed incorrect window procedure call in EditProc.
+- Debug build now requires PSAPI library.
+- Fixed Debug builds not running under Windows 2000.
+
+**MicroChat (11 December 2026)**:
 - Added check of WriteFile when writing crash log.
 - Added Esc key to clear the message input.
 - Added Tab key navigation between controls.
