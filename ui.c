@@ -11,6 +11,13 @@ WNDPROC oldDisplayProc = NULL;
 HFONT hFont = NULL;
 HFONT hFontBold = NULL;
 
+static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
+static LRESULT CALLBACK EditProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
+static void CreateAppFonts(HWND hWnd);
+static void CreateAppControls(HWND hWnd);
+static void ResizeMainWindow(HWND hWnd, int width, int height);
+static BOOL ValidateAndSetIP(HWND hwnd);
+
 void ShowMainWindow(HINSTANCE hInstance, int nCmdShow) {
 	WNDCLASSW wc = {0};
 	wc.lpfnWndProc = WndProc;
@@ -41,7 +48,7 @@ void ShowMainWindow(HINSTANCE hInstance, int nCmdShow) {
 	UpdateWindow(hWnd);
 }
 
-void CreateAppFonts(HWND hWnd) {
+static void CreateAppFonts(HWND hWnd) {
 	(void)hWnd;
 
 	HDC hdc = GetDC(hWnd);
@@ -66,7 +73,7 @@ void CreateAppFonts(HWND hWnd) {
 	hFontBold = CreateFontIndirectW(&lf);
 }
 
-void CreateAppControls(HWND hWnd) {
+static void CreateAppControls(HWND hWnd) {
 	hMsgDisplay = CreateWindowW(
 		L"EDIT", L"",
 		WS_CHILD | WS_VISIBLE | WS_BORDER | WS_TABSTOP | WS_VSCROLL |
@@ -99,7 +106,7 @@ void CreateAppControls(HWND hWnd) {
 	oldDisplayProc = (WNDPROC)SetWindowLongPtrW(hMsgDisplay, GWLP_WNDPROC, (LONG_PTR)EditProc);
 }
 
-void ResizeMainWindow(HWND hWnd, int width, int height) {
+static void ResizeMainWindow(HWND hWnd, int width, int height) {
 	(void)hWnd;
 	int edit_height = 30;
 	int send_width = 60;
@@ -121,7 +128,7 @@ void CleanupGdi(void) {
 	}
 }
 
-LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
 	switch (msg) {
 		case WM_CREATE:
 			CreateAppFonts(hWnd);
@@ -164,7 +171,7 @@ LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
 	return DefWindowProcW(hWnd, msg, wParam, lParam);
 }
 
-LRESULT CALLBACK EditProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
+static LRESULT CALLBACK EditProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 	WNDPROC oldProc = (hWnd == hEdit) ? oldEditProc : oldDisplayProc;
 
 	if (uMsg == WM_CHAR) {
@@ -172,7 +179,7 @@ LRESULT CALLBACK EditProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 		if (wParam == VK_TAB) return 0;
 
 		if (wParam == VK_RETURN && !(GetAsyncKeyState(VK_SHIFT) & 0x8000)) {
-			if (hWnd == hEdit && (GetKeyState(VK_SHIFT & 0x8000))) {
+			if (hWnd == hEdit && (GetKeyState(VK_SHIFT) & 0x8000)) {
 				return CallWindowProcW(oldProc, hWnd, uMsg, wParam, lParam);
 			}
 			return 0;
@@ -220,17 +227,25 @@ LRESULT CALLBACK EditProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
 		// Debug-only shortcuts; these handlers are excluded from release builds.
 		if (hWnd == hEdit && GetKeyState(VK_CONTROL) & 0x8000 && (GetKeyState(VK_SHIFT) & 0x8000)) {
 			switch (wParam) {
-				case 'D': ShowDebugInfo(hWnd); return 0;
-				case 'C': TriggerCrash(); return 0;
-				case 'G': ShowGdiCount(); return 0;
+				case 'D': 
+					ShowDebugInfo(); 
+					return 0;
+				
+				case 'C':
+					TriggerCrash();
+					return 0;
+				
+				case 'P':
+					ShowProcessInfo(hWnd);
+					return 0;
 			}
 		}
 	}
 
-	return CallWindowProc(oldEditProc, hWnd, uMsg, wParam, lParam);
+	return CallWindowProcW(oldProc, hWnd, uMsg, wParam, lParam);
 }
 
-BOOL ValidateAndSetIP(HWND hwnd) {
+static BOOL ValidateAndSetIP(HWND hwnd) {
 	wchar_t ip[16];
 	GetDlgItemTextW(hwnd, IDC_IP, ip, sizeof(ip) / sizeof(wchar_t));
 

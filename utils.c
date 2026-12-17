@@ -117,10 +117,7 @@ wchar_t* Trim(wchar_t* s) {
 int TrimIncompleteUTF8(const char* buffer, int bytes) {
 	int pos = bytes;
 
-	while (pos > 0 && ((unsigned char)buffer[pos - 1] & 0xC0) == 0x80) {
-		pos--;
-	}
-
+	while (pos > 0 && ((unsigned char)buffer[pos - 1] & 0xC0) == 0x80) pos--;
 	if (pos == 0) return 0;
 
 	unsigned char lead = (unsigned char)buffer[pos - 1];
@@ -134,9 +131,7 @@ int TrimIncompleteUTF8(const char* buffer, int bytes) {
 
 	int have = bytes - pos;
 
-	if (have < need) {
-		return pos - 1;
-	}
+	if (have < need) return pos - 1;
 
 	return bytes;
 }

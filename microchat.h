@@ -45,9 +45,6 @@ extern WNDPROC oldDisplayProc;
 extern HFONT hFont;
 extern HFONT hFontBold;
 
-// main.c
-LONG WINAPI CrashHandler(EXCEPTION_POINTERS* ExceptionInfo);
-
 // utils.c
 void GetLocalComputerName(void);
 bool GetDefaultIP(wchar_t* ip_buffer, size_t size);
@@ -59,27 +56,18 @@ int TrimIncompleteUTF8(const char* buffer, int bytes);
 
 // network.c
 bool InitializeNetwork(bool server_mode, HINSTANCE hInstance, int nCmdShow);
-bool StartServer(HINSTANCE hInstance, int nCmdShow);
-bool StartClient(HINSTANCE hInstance, int nCmdShow);
-unsigned int __stdcall ReceiveMessages(void* arg);
 void SendCurrentMessage(HWND hWnd);
 void Disconnect(void);
 
 // ui.c
 void ShowMainWindow(HINSTANCE hInstance, int nCmdShow);
-BOOL ValidateAndSetIP(HWND hwnd);
 INT_PTR CALLBACK ConnectDialogProc(HWND, UINT, WPARAM, LPARAM);
-LRESULT CALLBACK WndProc(HWND, UINT, WPARAM, LPARAM);
-void CreateAppFonts(HWND hWnd);
-void CreateAppControls(HWND hWnd);
-void ResizeMainWindow(HWND hWnd, int width, int height);
 void CleanupGdi(void);
-LRESULT CALLBACK EditProc(HWND, UINT, WPARAM, LPARAM);
 DWORD WINAPI ShowServerIpMessage(LPVOID lpParam);
 void UIAddMessage(const wchar_t* msg);
 
 // debug.c
-void ShowDebugInfo(HWND hWnd);
+void ShowDebugInfo(void);
+void ShowProcessInfo(HWND hWnd);
 void TriggerCrash(void);
-void ShowGdiCount(void);
 #endif

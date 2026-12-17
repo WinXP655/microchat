@@ -12,6 +12,10 @@ wchar_t computer_name[64] = L"";
 bool is_server = false;
 volatile LONG is_running = TRUE;
 
+static bool StartServer(HINSTANCE hInstance, int nCmdShow);
+static bool StartClient(HINSTANCE hInstance, int nCmdShow);
+static unsigned int __stdcall ReceiveMessages(void* arg);
+
 bool InitializeNetwork(bool server_mode, HINSTANCE hInstance, int nCmdShow) {
 	GetLocalComputerName();
 
@@ -44,7 +48,7 @@ bool InitializeNetwork(bool server_mode, HINSTANCE hInstance, int nCmdShow) {
 	return true;
 }
 
-bool StartServer(HINSTANCE hInstance, int nCmdShow) {
+static bool StartServer(HINSTANCE hInstance, int nCmdShow) {
 	SOCKET server_fd = socket(AF_INET, SOCK_STREAM, 0);
 	if (server_fd == INVALID_SOCKET) {
 		ShowError(L"Socket failed", WSAGetLastError());
@@ -126,7 +130,7 @@ bool StartServer(HINSTANCE hInstance, int nCmdShow) {
 	return true;
 }
 
-bool StartClient(HINSTANCE hInstance, int nCmdShow) {
+static bool StartClient(HINSTANCE hInstance, int nCmdShow) {
 	client_socket = socket(AF_INET, SOCK_STREAM, 0);
 	if (client_socket == INVALID_SOCKET) {
 		ShowError(L"Socket failed", WSAGetLastError());
@@ -193,7 +197,7 @@ bool StartClient(HINSTANCE hInstance, int nCmdShow) {
 }
 
 // This thread receive messages asynchronously and forwards them to the UI using UIAddMessage().
-unsigned int __stdcall ReceiveMessages(void* arg) {
+static unsigned int __stdcall ReceiveMessages(void* arg) {
 	(void)arg;
 	char buffer[BUFFER_SIZE];
 

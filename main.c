@@ -5,6 +5,8 @@
 
 #include "microchat.h"
 
+static LONG WINAPI CrashHandler(EXCEPTION_POINTERS* ExceptionInfo);
+
 int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPWSTR lpCmdLine, int nCmdShow) {
 	(void)hPrevInstance;
 	(void)lpCmdLine;
@@ -48,7 +50,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPWSTR lpCmdLi
 	return msg.wParam;
 }
 
-LONG WINAPI CrashHandler(EXCEPTION_POINTERS* ExceptionInfo) {
+static LONG WINAPI CrashHandler(EXCEPTION_POINTERS* ExceptionInfo) {
 	DWORD code = 0;
 	void* address = NULL;
 

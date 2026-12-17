@@ -1,71 +1,72 @@
 # MicroChat - Technical Architecture
-This document describes the internal implementation, threading model, and protocol of MicroChat. For user-facing features, build instructions, and history, please refer to `README.md` and `CHANGELOG.md`.
+This document covers how MicroChat works internally, including its module structure, threading model, and network protocol. For user-facing features, build instructions, and project history, see README.md and CHANGELOG.md.
 
 ## Code Organization
-The project is written in pure C and strictly split into modules to separate concerns. It compiles as a single portable `.exe` with no external dependencies beyond standard Win32 API.
+MicroChat is written in pure C and split into modules, with each file handling a specific part of the application. The project builds into a single portable `.exe` and relies only on the standard Win32 API and Winsock libraries.
 
 | File | Responsibility |
 | :--- | :--- |
-| `main.c` | Entry point (`wWinMain`), `CrashHandler`, mode selection (Host/Client). |
-| `network.c` | WinSock initialization, server/client logic, receive thread, sending. |
-| `ui.c` | Window class, controls, message pump, dialogs, UI proxy. |
-| `utils.c` | Shared helpers (IP detection, string trimming, clean exit). |
-| `debug.c` | Debug-only features (crash test, GDI count, internal state). |
+| `main.c` | Application entry point (`wWinMain()`), `CrashHandler()`, and Host/Client mode selection. |
+| `network.c` | WinSock initialization, server and client logic, receive thread, and message sending. |
+| `ui.c` | Window class, controls, message loop, dialogs, and UI proxy. |
+| `utils.c` | Shared helpers for IP detection, string handling, and application cleanup. |
+| `debug.c` | Debug-only features, including crash testing, GDI count, and internal state. |
 
 ## Threading and Synchronization
-MicroChat uses a minimalistic, yet thread-safe model. There are two primary execution threads:
+MicroChat uses two main threads, keeping network reception separate from UI handling:
 
-1.  **UI Thread (Main):** Owns the window (`hWndGlobal`), handles user input, and manages the message loop.
-2.  **Receive Thread:** Created via `_beginthreadex`. It blocks on `recv()` to read network data and push it to the UI.
+1.  UI Thread: Owns the main window (`hWndGlobal`), handles user input and runs the message loop.
+2.  Receive Thread: Created via `_beginthreadex()`. It waits for incoming data through `recv()` and forwards messages to UI.
 
-**Synchronization mechanisms:**
-- `is_running` is a `volatile LONG` accessed exclusively via `InterlockedCompareExchange` / `InterlockedExchange`. This ensures the Receive Thread exits safely when the UI Thread signals a shutdown.
-- **UI Proxy:** The Receive Thread **never touches HWND directly**. It uses `UIAddMessage()`, which duplicates the string (`_wcsdup`) and posts it via `PostMessage(WM_APP_ADDMSG, ...)`. The UI Thread frees the memory. This prevents race conditions and deadlocks.
+Synchronization mechanisms:
+- `is_running` is a `volatile LONG` accessed through `InterlockedCompareExchange()` and `InterlockedExchange()`. It allows the UI Thread to signal shutdown and the Receive Thread to check whether it should continue running.
+- UI Proxy: The Receive Thread never accesses window handles directly. Instead, it calls `UIAddMessage()`, which duplicates the message string using `_wcsdup()` and posts it to the UI Thread through `PostMessage(WM_APP_ADDMSG, ...)`. The UI Thread then frees the allocated memory. This keeps UI operations on the correct thread and avoids cross-thread access issues.
 
 ## Network Protocol
-MicroChat uses an extremely barebones, stateless protocol. There is no handshake marker, no obfuscation, and no length prefix.
+MicroChat uses a simple TCP protocol without a handshake marker, message obfuscation, or length prefix.
 
 ### 1. Handshake
-- **Client:** Connects to `PORT` (1723). Sends its `computer_name` encoded in **UTF-8, including the null terminator (`\0`)**.
-- **Server:** Waits for connection. Reads the client's name (expecting the null terminator). Replies with its own `computer_name` in UTF-8 with `\0`.
+- Client: Connects to `PORT` (1723) and sends its `computer_name` encoded in UTF-8, including the null terminator (`\0`).
+- Host: Accepts the connection, reads the client's name until the null terminator, and replies with its own `computer_name` in the same format.
 
 ### 2. Data Transfer
-- Messages are encoded in **UTF-8 without the null terminator**.
+- Messages are encoded in UTF-8 without a null terminator.
 - Format: `"<computer_name>: <message>"`.
-- TCP boundaries are treated as message boundaries (one `send` = one message, see more in Message Handling). 
-- `TrimIncompleteUTF8()` is used before `MultiByteToWideChar` to prevent message loss if a multi-byte character is split across TCP packets.
+- TCP boundaries are treated as message boundaries (one `send()` = one message). See Message Handling for details.
+- `TrimIncompleteUTF8()` is called before `MultiByteToWideChar()` to avoid converting an incomplete multi-byte character at the end of received data.
 
 ### 3. Message Handling
-MicroChat uses a simple receive-based message handling.\
-Each successful `recv()` operation is treated as one displayable message.
+MicroChat processes incoming data directly from the receive thread. Each successful `recv()` call is treated as one message and passed to the UI.
 
-TCP is a byte stream and does not preserve application message boundaries, so:
-- A message may be split across multiple receive operations.
-- Multiple message may arrive in a single receive operation.
-- Message fragmentation or combining may result in incomplete or merged display messages.
+TCP is a byte stream and does not preserve application message boundaries:
+- A message may arrive across multiple `recv()` calls.
+- Multiple messages may arrive in a single `recv()` call.
+- As a result, messages can be split or merged when displayed.
 
-Current implementation does **not** use a message framing.
+The current implementation does not use message framing to separate individual messages.
 
 ## Shutdown & Cleanup Sequence
-A proper shutdown is critical to prevent deadlocks. The sequence in `CleanupAndExit()` is strictly defined:
+`CleanupAndExit()` handles application shutdown and ensures the receive thread has stopped before its socket is closed.
 
-1. `already_exiting` flag is checked and set via `InterlockedExchange` (prevents double-cleanup from `WM_CLOSE` and `WM_DESTROY`).
+1. The already_exiting flag is checked and set using `InterlockedExchange()` to prevent cleanup from running more than once, such as when handling both `WM_CLOSE` and `WM_DESTROY`.
 2. `is_running` is set to `0`.
-3. `shutdown(client_socket, SD_BOTH)` is called to signal the socket.
-4. `WaitForSingleObject(receive_thread, THREAD_WAIT_MS)` waits for the thread to exit.
-5. `closesocket(client_socket)` is called **only after** the thread has finished.
-6. `WSACleanup()` and `PostQuitMessage()` finalize the process.
+3. `shutdown(client_socket, SD_BOTH)` signals the socket.
+4. `WaitForSingleObject(receive_thread, THREAD_WAIT_MS)` waits for the receive thread to exit.
+5. `closesocket(client_socket)` closes the socket after the thread has finished.
+6. `WSACleanup()` releases WinSock resources, and `PostQuitMessage()` ends the message loop.
 
 ## Built-in Safeguards
-- **`SO_RCVTIMEO`:** The socket is configured with a 5-second timeout. This is the **most crucial fix** in the project. It ensures `recv()` periodically wakes up to check `is_running`, preventing infinite blocks.
-- **`CrashHandler`:** Set via `SetUnhandledExceptionFilter`. Catches Access Violations, logs the error code and address to `crashlog.txt`, and prevents silent silent process termination.
+- `SO_RCVTIMEO`: Sets a 5-second receive timeout. This allows `recv()` to return periodically so the Receive Thread can check `is_running` instead of remaining blocked indefinitely.
+- `CrashHandler`: Registered through `SetUnhandledExceptionFilter()`. It handles unhandled exceptions such as Access Violations and writes the exception code and address to `crashlog.txt`.
 
 ## Debug Mode (`_DEBUG`)
-Debug features are strictly isolated. In Release builds, all debug functions become empty stubs (used `#ifdef _DEBUG`).
-- **Hotkeys:** `Ctrl+Shift+D` (Internal Stats), `Ctrl+Shift+C` (Crash), `Ctrl+Shift+G` (GDI Stats).
-- **Requirements:** Debug build must be compiled with `build.bat /dbg` to retain symbols for analysis.
+Debug features are available only in Debug builds. In Release builds, their functions are replaced with empty stubs using `#ifdef _DEBUG`.
+- Hotkeys: Ctrl+Shift+D (Internal Stats), Ctrl+Shift+C (Crash), Ctrl+Shift+P (Process Info).
+- Requirements: Build with `build.bat /dbg` to enable Debug mode and keep symbols.
+
+Compatibility note: Handle count and Private Usage information are unavailable on Windows 2000 because the required APIs were introduced in Windows XP. All other Debug features remain available.
 
 ## Limitations by Design
-- **No protocol validation:** The server will accept any incoming data. It trusts the client to send a valid UTF-8 string. (This is why some heuristic antiviruses may flag it as a potential backdoor).
-- **Blocking UI on send:** `SendCurrentMessage` calls `send()` directly in the UI thread. While fast on LAN, a dead socket might freeze the UI briefly until the `SO_SNDTIMEO` (if set) or OS TCP timeout triggers.
-- **1:1 Only:** The server handles exactly one client. There is no multi-client list or broadcast.
+- No protocol validation: The server accepts incoming data without checking its format or validating the sender. It expects the client to provide valid UTF-8 text. This means malformed or unexpected data may be passed further into message handling.
+- Blocking UI on send: `SendCurrentMessage()` calls `send()` directly from the UI Thread. This is usually fast on a LAN, but an unresponsive connection can temporarily freeze the interface until `SO_SNDTIMEO` (if configured) or the operating system's TCP timeout takes effect.
+- 1:1 Only: The server accepts a single client. There is no client list or message broadcasting.
