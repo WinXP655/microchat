@@ -30,20 +30,23 @@ MicroChat uses a simple TCP protocol without a handshake marker, message obfusca
 - Host: Accepts the connection, reads the client's name until the null terminator, and replies with its own `computer_name` in the same format.
 
 ### 2. Data Transfer
-- Messages are encoded in UTF-8 without a null terminator.
-- Format: `"<computer_name>: <message>"`.
-- TCP boundaries are treated as message boundaries (one `send()` = one message). See Message Handling for details.
+- Text is encoded in UTF-8.
+- The sender formats the data as `"<computer_name>: <message>"` and sends it through TCP.
+- No application-level packet format, length prefix, or message delimiter is used.
+- TCP provides an ordered byte stream. It does not preserve the boundaries of individual `send()` calls.
 - `TrimIncompleteUTF8()` is called before `MultiByteToWideChar()` to avoid converting an incomplete multi-byte character at the end of received data.
 
-### 3. Message Handling
-MicroChat processes incoming data directly from the receive thread. Each successful `recv()` call is treated as one message and passed to the UI.
+### 3. Data Reception
+MicroChat reads incoming data directly through `recv()` in the Receive Thread.
 
-TCP is a byte stream and does not preserve application message boundaries:
-- A message may arrive across multiple `recv()` calls.
-- Multiple messages may arrive in a single `recv()` call.
-- As a result, messages can be split or merged when displayed.
+Each successful `recv()` call provides a chunk of bytes from the TCP stream. The implementation currently processes each received chunk independently and forwards its contents to the UI.
 
-The current implementation does not use message framing to separate individual messages.
+Because TCP does not preserve application-level message boundaries:
+- A single transmission may be received across multiple `recv()` calls.
+- Data from multiple transmissions may arrive in one `recv()` call.
+- Consequently, displayed text may be incomplete or contain parts of multiple transmissions.
+
+MicroChat does not implement message framing or reassemble application-level messages. It leaves that responsibility to the application.
 
 ## Shutdown & Cleanup Sequence
 `CleanupAndExit()` handles application shutdown and ensures the receive thread has stopped before its socket is closed.
