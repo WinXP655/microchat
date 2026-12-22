@@ -1,4 +1,7 @@
-**MicroChat (Current, 17 December 2026)**:
+**MicroChat (Current, 22 December 2026)**:
+- Updated network documentation to clarify TCP byte-stream transmission and reception.
+
+**MicroChat (17 December 2026)**:
 - Replaced GDI Stats with Process Info (Ctrl+Shift+P).
 - Removed unused hWnd argument from ShowDebugInfo.
 - Made internal functions private.
@@ -116,12 +119,12 @@ Build script updates:
 - Added "void" arg to functions which do not accept args.
 - Removed unused IsWindow call from AddMessage.
 
-**MicroChat (Current, 26 July 2026)**:
+**MicroChat (26 July 2026)**:
 - Added .gitignore.
 - Added /clean, /sym, /help to build system.\
 (updated only build system, no main code update)
 
-**MicroChat (Current, 18 July 2026):**:
+**MicroChat (18 July 2026):**:
 - isRunning is now bool.
 - Removed dublicating code.
 - Replaced all ANSI functions with Unicode.
@@ -140,7 +143,6 @@ Last version for Windows 9x.
 **MicroChat (15 June 2026)**:
 - Added "MicroChat - " to title instead just peer name.
 - Replaced explicit A (GetComputerNameA) variations to generic (GetComputerName).
-
 
 **MicroChat (2 April 2026)**:
 - Text trimming extended from just caret and newline to caret, newline, tab, space.
